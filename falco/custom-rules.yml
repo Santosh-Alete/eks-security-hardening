@@ -1,0 +1,54 @@
+# Custom Falco rules for EKS-specific threat detection
+customRules:
+  custom-rules.yaml: |-
+    # Detect shell spawned in container
+    - rule: Shell Spawned in Container
+      desc: Detect shell execution inside a container (potential breakout attempt)
+      condition: >
+        spawned_process and container and
+        proc.name in (bash, sh, zsh, dash) and
+        not proc.pname in (cron, supervisord, entrypoint.sh)
+      output: >
+        Shell spawned in container (user=%user.name container=%container.name
+        image=%container.image.repository command=%proc.cmdline)
+      priority: WARNING
+      tags: [container, shell, mitre_execution]
+
+    # Detect kubectl exec into pod
+    - rule: Kubectl Exec Detected
+      desc: Someone exec'd into a running pod
+      condition: >
+        spawned_process and container and
+        proc.pname = "runc:[2:INIT]"
+      output: >
+        Exec into pod detected (user=%user.name pod=%k8s.pod.name
+        namespace=%k8s.ns.name command=%proc.cmdline)
+      priority: NOTICE
+      tags: [container, exec, mitre_execution]
+
+    # Detect sensitive file access
+    - rule: Sensitive File Access in Container
+      desc: Access to sensitive paths (credentials, keys)
+      condition: >
+        open_read and container and
+        (fd.name startswith /etc/shadow or
+         fd.name startswith /root/.ssh or
+         fd.name startswith /run/secrets)
+      output: >
+        Sensitive file accessed (user=%user.name file=%fd.name
+        container=%container.name image=%container.image.repository)
+      priority: WARNING
+      tags: [container, filesystem, mitre_credential_access]
+
+    # Detect crypto mining
+    - rule: Crypto Mining Detected
+      desc: Potential cryptocurrency mining activity
+      condition: >
+        spawned_process and container and
+        (proc.name in (xmrig, minerd, cpuminer) or
+         proc.cmdline contains "stratum+tcp")
+      output: >
+        Crypto mining detected (user=%user.name container=%container.name
+        command=%proc.cmdline image=%container.image.repository)
+      priority: CRITICAL
+      tags: [container, crypto, mitre_resource_hijacking]

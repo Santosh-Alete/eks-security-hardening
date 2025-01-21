@@ -1,0 +1,38 @@
+# Helm values for Falco deployment on EKS
+driver:
+  kind: ebpf
+
+falco:
+  grpc:
+    enabled: true
+  grpc_output:
+    enabled: true
+  json_output: true
+  log_stderr: true
+  log_syslog: false
+  priority: notice
+
+falcosidekick:
+  enabled: true
+  config:
+    slack:
+      webhookurl: ""  # Set via sealed secret
+      channel: "#security-alerts"
+      minimumpriority: warning
+    aws:
+      cloudwatchlogs:
+        loggroup: "/eks/falco-alerts"
+        logstream: ""
+        minimumpriority: warning
+
+tolerations:
+  - effect: NoSchedule
+    operator: Exists
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi
